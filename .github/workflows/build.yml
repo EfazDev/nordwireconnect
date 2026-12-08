@@ -2,14 +2,15 @@ name: Build NordWireConnect
 on:
     push:
         branches: [main]
-    pull_request:
     workflow_dispatch:
+permissions:
+    contents: read
 jobs:
     build:
-        name: Build (Windows amd64)
+        name: Build & Sign (Windows amd64)
+        if: github.ref == 'refs/heads/main'
         runs-on: windows-latest
-        env:
-            SKIP_SIGN: "1"
+        environment: release
         steps:
             - name: Checkout
               uses: actions/checkout@v6
@@ -25,26 +26,82 @@ jobs:
               run: |
                 python -m pip install --upgrade pip
                 python -m pip install -r requirements.txt
-            - name: Cache Nuitka (clcache + downloads)
+            - name: Cache Nuitka downloads
               uses: actions/cache@v5
               with:
-                path: ~\AppData\Local\Nuitka
-                key: nuitka-${{ runner.os }}-py314-${{ hashFiles('*.py') }}
+                path: ~\AppData\Local\Nuitka\Nuitka\Cache\downloads
+                key: nuitka-downloads-${{ runner.os }}-py314
+            - name: Cache Nuitka clcache & DLL dependencies
+              uses: actions/cache@v5
+              with:
+                path: |
+                  ~\AppData\Local\Nuitka\Nuitka\Cache\clcache
+                  ~\AppData\Local\Nuitka\Nuitka\Cache\dll-dependencies
+                key: nuitka-clcache-${{ runner.os }}-py314-${{ hashFiles('*.py', 'Modules/**/*.py') }}
                 restore-keys: |
-                  nuitka-${{ runner.os }}-py314-
-            - name: Build stable (Rebuild.bat)
+                  nuitka-clcache-${{ runner.os }}-py314-
+            - name: Ensure NSIS (makensis)
+              shell: pwsh
+              run: |
+                $nsis = Get-Command makensis -ErrorAction SilentlyContinue
+                if (-not $nsis) {
+                  $defaultExe = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+                  if (-not (Test-Path $defaultExe)) {
+                    choco install nsis -y --no-progress
+                  }
+                  if (Test-Path "${env:ProgramFiles(x86)}\NSIS") {
+                    "${env:ProgramFiles(x86)}\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+                  }
+                }
+            - name: Ensure WiX Toolset (wix)
+              shell: pwsh
+              run: |
+                $toolsDir = Join-Path $env:USERPROFILE ".dotnet\tools"
+                $wixExe = Join-Path $toolsDir "wix.exe"
+                if (-not (Get-Command wix -ErrorAction SilentlyContinue) -and -not (Test-Path $wixExe)) {
+                  dotnet tool install --global wix --version "5.*"
+                }
+                if (Test-Path $toolsDir) {
+                  $toolsDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+                }
+            - name: Prepare code-signing certificate
+              shell: pwsh
+              env:
+                SIGN_PFX_B64: ${{ secrets.SIGN_PFX_B64 }}
+              run: |
+                if ([string]::IsNullOrWhiteSpace($env:SIGN_PFX_B64)) { throw "SIGN_PFX_B64 secret is missing in the 'release' environment." }
+                $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
+                [System.IO.File]::WriteAllBytes($pfx, [System.Convert]::FromBase64String(($env:SIGN_PFX_B64 -replace '\s+', '')))
+                $kitsRoots = @("${env:ProgramFiles(x86)}\Windows Kits\10\bin", "${env:ProgramFiles}\Windows Kits\10\bin")
+                $signTool = $kitsRoots | Where-Object { Test-Path $_ } | ForEach-Object {
+                  Get-ChildItem -Path $_ -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq "x64" }
+                } | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+                if (-not $signTool) { throw "signtool.exe (x64) not found in Windows Kits." }
+                (Split-Path $signTool -Parent) | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+                "SIGN_PFX_PATH=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            - name: Build & sign (Rebuild.bat)
               shell: cmd
+              env:
+                SIGN_PFX_PASS: ${{ secrets.SIGN_PFX_PASS }}
+                REQUIRE_MSI: "1"
               run: call Rebuild.bat
-            - name: Upload installer
+            - name: Clean up signing certificate
+              if: always()
+              shell: pwsh
+              run: |
+                Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP "signing.pfx")
+                Remove-Item -Force -ErrorAction SilentlyContinue "nuitka-crash-report.xml"
+            - name: Upload installer (.exe)
               uses: actions/upload-artifact@v7
               with:
+                name: NordWireConnectInstaller.exe
                 path: dist/NordWireConnectInstaller.exe
                 archive: false
                 if-no-files-found: error
-            - name: Upload crash report on failure
-              if: failure()
+            - name: Upload installer (.msi)
               uses: actions/upload-artifact@v7
               with:
-                name: nuitka-crash-report
-                path: nuitka-crash-report.xml
-                if-no-files-found: ignore
+                name: NordWireConnectInstaller.msi
+                path: dist/NordWireConnectInstaller.msi
+                archive: false
+                if-no-files-found: error

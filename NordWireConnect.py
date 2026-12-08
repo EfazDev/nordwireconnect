@@ -14,9 +14,9 @@ def get_exe_path() -> str:
     if os.name == "nt":
         try:
             import ctypes
-            buf = ctypes.create_unicode_buffer(1024)
-            length = ctypes.windll.kernel32.GetModuleFileNameW(None, buf, 1024)
-            if length > 0: return buf.value
+            path_buffer = ctypes.create_unicode_buffer(1024)
+            length = ctypes.windll.kernel32.GetModuleFileNameW(None, path_buffer, 1024)
+            if length > 0: return path_buffer.value
         except Exception: pass
     return sys.argv[0] or sys.executable
 def sanitize_std_handles():
@@ -37,21 +37,21 @@ def sanitize_std_handles():
     kernel32.DuplicateHandle.restype = wintypes.BOOL
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     kernel32.CloseHandle.restype = wintypes.BOOL
-    DUPLICATE_SAME_ACCESS = 0x00000002
-    cur_proc = kernel32.GetCurrentProcess()
+    duplicate_same_access = 0x00000002
+    current_proc = kernel32.GetCurrentProcess()
     for std_id in (0xFFFFFFF6, 0xFFFFFFF5, 0xFFFFFFF4):
-        h = kernel32.GetStdHandle(std_id)
-        if not h: continue
-        dup = wintypes.HANDLE()
-        if kernel32.DuplicateHandle(cur_proc, h, cur_proc, ctypes.byref(dup), 0, False, DUPLICATE_SAME_ACCESS): kernel32.CloseHandle(dup)
+        std_handle = kernel32.GetStdHandle(std_id)
+        if not std_handle: continue
+        dup_handle = wintypes.HANDLE()
+        if kernel32.DuplicateHandle(current_proc, std_handle, current_proc, ctypes.byref(dup_handle), 0, False, duplicate_same_access): kernel32.CloseHandle(dup_handle)
         else: kernel32.SetStdHandle(std_id, None)
 def main():
     sanitize_std_handles()
     exe_name = os.path.basename(get_exe_path()).lower()
     if "service" in exe_name or "--service" in sys.argv:
-        import WindowsService
+        from Modules.Service import WindowsService
         WindowsService.main()
     else:
-        import Main
+        from Modules import Main
         Main.app()
 if __name__ == "__main__": main()

@@ -1,18 +1,18 @@
 <h1 align="center"><img align="center" src="Resources/app_icon.png" width="40" height="40"> NordWireConnect</h1>
-<h2 align="center">Connect to NordVPN using Wireguard!</h2>
+<h2 align="center">Connect to NordVPN using Wireguard/OpenVPN!</h2>
 
 ## Disclaimer
 > [!IMPORTANT]
 > NordWireConnect is an app that is not made by NordVPN themselves and uses an unofficial method of connecting. Using this app will lack features that the main app may have. Please consider using the official app from [NordVPN](https://nordvpn.com/download/windows/) before trying this!
 
 ## What is NordWireConnect?
-NordWireConnect is a Python application where you can connect to NordVPN using the official Wireguard app without using the NordVPN app. This may be useful due to startup issues in the NordVPN app and you can't get the most suggested server in the original Wireguard app.
+NordWireConnect is a Python application where you can connect to NordVPN using the official Wireguard/OpenVPN app without using the NordVPN app. This may be useful due to startup issues in the NordVPN app and you can't get the most suggested server in the original Wireguard/OpenVPN app.
 
 ## Access Token Setup
 NordVPN Access Token is required in order to communicate to NordVPN servers. Find it by logging into your NordVPN account and create an access token for the duration you want. [NordVPN Dashboard](https://my.nordaccount.com/dashboard/nordvpn/)
 
 ## Installation
-NordWireConnect and Wireguard will require Administrator permissions before installing. After opening the EXE and allowing the UAC permission, it should start installing and launch automatically. After that, it will load in the bottom right of your task bar (right click to open the menu). After that, set up your Access Token in the Configuration menu and connect to a server!
+NordWireConnect and Wireguard/OpenVPN will require Administrator permissions before installing. After opening the EXE and allowing the UAC permission, it should start installing and launch automatically. After that, it will load in the bottom right of your task bar (right click to open the menu). After that, set up your Access Token in the Configuration menu and connect to a server!
 
 ## Features & Tweaks
 - Custom DNS (default is set to NordVPN)
@@ -35,7 +35,7 @@ NordWireConnect and Wireguard will require Administrator permissions before inst
 - Other Tweaks!
 
 ## Rebuilding
-The following command (package dependencies) and Python 3.12+ (with a C compiler such as MSVC Build Tools or MinGW64, which Nuitka can download automatically) are needed to rebuild the NordWireConnect app: `pip install pywin32 Pillow pystray nuitka zstandard truststore`. After all packages are installed, run the `Rebuild.bat` file to compile and package an installer `.exe` in the `dist` folder (automatically created if not found).
+The following command (package dependencies), MSVC Build Tools and Python 3.12+ are needed to rebuild the NordWireConnect app: `pip install -r requirements.txt`. You will also need NSIS 3 to create the installer, so you will need to use the following command: `winget install NSIS.NSIS` or `choco install nsis -y`. After all packages are installed, run the `Rebuild.bat` file to compile and package an installer `.exe` in the `dist` folder (automatically created if not found). To skip attempts at signing, disable by setting the Signing environment variable: `set SKIP_SIGN=1`.
 
 ## Uninstall
 If you want to uninstall the program, you may go to the Installed Apps menu in Windows Settings and uninstall the app. This will also require administrative permissions.

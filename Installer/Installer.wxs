@@ -1,0 +1,60 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="NordWireConnect" Manufacturer="EfazDev" Version="$(var.ProductVersion)" UpgradeCode="9F6C3E18-4D7A-4A5E-9B2E-8C4F1A2D6E7B" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of NordWireConnect is already installed." AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="AppIcon" SourceFile="!(bindpath.ResDir)\app_icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://www.efaz.dev" />
+
+    <Feature Id="MainFeature" Title="NordWireConnect" Level="1">
+      <ComponentGroupRef Id="AppComponents" />
+      <ComponentGroupRef Id="ResourceComponents" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="NordWireConnect">
+        <Directory Id="RESOURCESFOLDER" Name="Resources" />
+      </Directory>
+    </StandardDirectory>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="AppComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExecutableComponent" Guid="3B92A4C1-7E52-4E81-A8D3-2F6C5D9B1E44">
+        <File Id="NordWireConnectExe" Source="!(bindpath.AppDir)\NordWireConnect.exe" KeyPath="yes" />
+        <ServiceInstall
+          Id="NordWireConnectServiceInstall"
+          Name="NordWireConnectService"
+          DisplayName="NordWireConnectService"
+          Description="Handles NordWireConnect with UI Handling, Background Tasks and WireGuard Management!"
+          Type="ownProcess"
+          Start="auto"
+          ErrorControl="normal"
+          Account="LocalSystem"
+          Arguments="--service" />
+        <ServiceControl
+          Id="NordWireConnectServiceControl"
+          Name="NordWireConnectService"
+          Start="install"
+          Stop="both"
+          Remove="uninstall"
+          Wait="yes" />
+        <RegistryKey Root="HKLM" Key="Software\NordWireConnect">
+          <RegistryValue Type="string" Name="InstallPath" Value="[INSTALLFOLDER]" />
+          <RegistryValue Type="integer" Name="Installed" Value="1" />
+        </RegistryKey>
+      </Component>
+      <Files Include="!(bindpath.AppDir)\**">
+        <Exclude Files="!(bindpath.AppDir)\NordWireConnect.exe" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="ResourceComponents" Directory="RESOURCESFOLDER">
+      <Files Include="!(bindpath.ResDir)\**" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>
