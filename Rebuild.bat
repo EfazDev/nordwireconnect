@@ -50,38 +50,45 @@ set "NSIS_ERR=%errorlevel%"
 
 rem Build NordWireConnectInstaller (WiX MSI)
 set "MSI_ERR=0"
-if not defined SKIP_MSI (
-    set "WIX="
-    for /f "delims=" %%I in ('where wix 2^>nul') do if not defined WIX set "WIX=%%I"
-    if not defined WIX if exist "%USERPROFILE%\.dotnet\tools\wix.exe" set "WIX=%USERPROFILE%\.dotnet\tools\wix.exe"
-    if defined WIX (
-        "%WIX%" build -arch x64 -d ProductVersion=1.5.0.0 -b AppDir="%CD%\build\NordWireConnect" -b ResDir="%CD%\Resources" -o "dist\NordWireConnectInstaller.msi" Installer\Installer.wxs
-        set "MSI_ERR=%errorlevel%"
-    ) else if defined REQUIRE_MSI (
-        echo Error: wix.exe was not found.
-        set "MSI_ERR=1"
-    ) else (
-        echo Note: wix not found; skipping MSI build ^(install with: dotnet tool install --global wix --version 5.*^).
-    )
+if defined SKIP_MSI goto :after_msi
+set "WIX_EXE="
+for /f "delims=" %%I in ('where wix.exe 2^>nul') do if not defined WIX_EXE set "WIX_EXE=%%I"
+if not defined WIX_EXE if exist "%USERPROFILE%\.dotnet\tools\wix.exe" set "WIX_EXE=%USERPROFILE%\.dotnet\tools\wix.exe"
+if not defined WIX_EXE goto :missing_wix
+"%WIX_EXE%" build -arch x64 -d ProductVersion=1.5.0.0 -b AppDir="%CD%\build\NordWireConnect" -b ResDir="%CD%\Resources" -o "dist\NordWireConnectInstaller.msi" Installer\Installer.wxs
+set "MSI_ERR=%errorlevel%"
+goto :after_msi
+:missing_wix
+if defined REQUIRE_MSI (
+    echo Error: wix.exe was not found.
+    set "MSI_ERR=1"
+) else (
+    echo Note: wix not found; skipping MSI build ^(install with: dotnet tool install --global wix --version 5.*^).
 )
+:after_msi
 
 rmdir /s /q build
 if not "%NSIS_ERR%"=="0" exit /b %NSIS_ERR%
 if not "%MSI_ERR%"=="0" exit /b %MSI_ERR%
 call :sign_file "dist\NordWireConnectInstaller.exe"
 if errorlevel 1 exit /b %errorlevel%
-if exist "dist\NordWireConnectInstaller.msi" (
-    call :sign_file "dist\NordWireConnectInstaller.msi"
-    if errorlevel 1 exit /b %errorlevel%
+if exist "dist\NordWireConnectInstaller.msi" goto :sign_msi
+if defined REQUIRE_MSI (
+    echo Error: dist\NordWireConnectInstaller.msi was not generated.
+    exit /b 1
 )
+exit /b 0
+:sign_msi
+call :sign_file "dist\NordWireConnectInstaller.msi"
+if errorlevel 1 exit /b %errorlevel%
 exit /b 0
 
 :sign_file
 if defined SKIP_SIGN exit /b 0
-if defined SIGN_PFX_PATH (
-    set "SIGN_TARGET=%~1"
-    powershell -NoProfile -Command "$a = @('sign','/f',$env:SIGN_PFX_PATH); if ($env:SIGN_PFX_PASS) { $a += @('/p',$env:SIGN_PFX_PASS) }; $a += @('/fd','SHA256','/d','NordWireConnect','/du','https://www.efaz.dev','/tr','http://timestamp.digicert.com','/td','SHA256',$env:SIGN_TARGET); & signtool @a; exit $LASTEXITCODE"
-    exit /b %errorlevel%
-)
+if not defined SIGN_PFX_PATH goto :sign_auto
+set "SIGN_TARGET=%~1"
+powershell -NoProfile -Command "$a = @('sign','/f',$env:SIGN_PFX_PATH); if ($env:SIGN_PFX_PASS) { $a += @('/p',$env:SIGN_PFX_PASS) }; $a += @('/fd','SHA256','/d','NordWireConnect','/du','https://www.efaz.dev','/tr','http://timestamp.digicert.com','/td','SHA256',$env:SIGN_TARGET); & signtool @a; exit $LASTEXITCODE"
+exit /b %errorlevel%
+:sign_auto
 signtool sign /a /fd SHA256 /d "NordWireConnect" /du "https://www.efaz.dev" /tr http://timestamp.digicert.com /td SHA256 "%~1"
 exit /b %errorlevel%
