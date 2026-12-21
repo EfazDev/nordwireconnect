@@ -1,5 +1,0 @@
-nuitka 
-ordered-set 
-zstandard 
-pywin32 
-truststore
