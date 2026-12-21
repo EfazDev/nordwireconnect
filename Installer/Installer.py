@@ -63,7 +63,7 @@ pre_program_files = get_program_files_dir()
 program_files = os.path.join(pre_program_files, "NordWireConnect")
 installer_logs = os.path.join(program_files, "Logs")
 cur_path = os.path.dirname(os.path.abspath(__file__))
-version = "1.5.0u"
+version = "1.5.0"
 
 # Logging and Messages
 def systemMessage(message: str): terminal.print_ansi(message, PyKits.Terminal.hex_to_ansi("#3E5FFF"))

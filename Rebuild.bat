@@ -45,7 +45,7 @@ if not defined MAKENSIS (
     echo Error: makensis.exe ^(NSIS^) was not found.
     exit /b 1
 )
-"%MAKENSIS%" /V2 /DAPP_VERSION="1.5.0u" Installer\Installer.nsi
+"%MAKENSIS%" /V2 /DAPP_VERSION="1.5.0" Installer\Installer.nsi
 set "NSIS_ERR=%errorlevel%"
 
 rem Build NordWireConnectInstaller (WiX MSI)

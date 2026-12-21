@@ -5,7 +5,7 @@ Unicode True
 !insertmacro GetSize
 
 !ifndef APP_VERSION
-  !define APP_VERSION "1.5.0u"
+  !define APP_VERSION "1.5.0"
 !endif
 
 Name "NordWireConnect"
